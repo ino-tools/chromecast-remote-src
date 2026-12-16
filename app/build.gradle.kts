@@ -10,8 +10,8 @@ android {
         applicationId = "com.ino.remotehome"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2026111308
-        versionName = "2026.11.13.8"
+        versionCode = 2026121601
+        versionName = "2026.12.16"
     }
 
     signingConfigs {

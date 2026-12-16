@@ -53,10 +53,13 @@ public class CursorService extends AccessibilityService {
     private final Rect focusRect = new Rect();
     private boolean hasFocus = false;
     private int pendingDir = 0;
+    /** 時間がたって、枠を隠している最中か。 */
+    private boolean hidden = false;
 
     private final Runnable hideRun = new Runnable() {
         @Override
         public void run() {
+            hidden = true;
             if (view != null) {
                 view.setShow(false);
             }
@@ -230,6 +233,11 @@ public class CursorService extends AccessibilityService {
         if (mode == FOCUS) {
             if (!hasFocus) {
                 selectFirst();
+                return;
+            }
+            if (hidden) {
+                // 枠が見えていないときは押さずに、まず枠を出し直す
+                setFocus(new Rect(focusRect));
                 return;
             }
             // 選んでいる場所を押す
@@ -537,6 +545,7 @@ public class CursorService extends AccessibilityService {
     }
 
     private void show() {
+        hidden = false;
         if (view != null) {
             view.setMode(mode);
             view.setShow(true);
