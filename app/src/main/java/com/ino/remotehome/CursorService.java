@@ -3,6 +3,7 @@ package com.ino.remotehome;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.GestureDescription;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -53,6 +54,8 @@ public class CursorService extends AccessibilityService {
     private final Rect focusRect = new Rect();
     private boolean hasFocus = false;
     private int pendingDir = 0;
+    /** 最後に見た画面の大きさ（回転を見分ける）。 */
+    private int lastW = 0, lastH = 0;
     /** 時間がたって、枠を隠している最中か。 */
     private boolean hidden = false;
 
@@ -93,6 +96,9 @@ public class CursorService extends AccessibilityService {
     @Override
     protected void onServiceConnected() {
         super.onServiceConnected();
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        lastW = dm.widthPixels;
+        lastH = dm.heightPixels;
         wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
         view = new OverlayView(this);
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
@@ -109,6 +115,36 @@ public class CursorService extends AccessibilityService {
         } catch (Exception e) {
             view = null;
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        if (dm.widthPixels == lastW && dm.heightPixels == lastH) {
+            return;
+        }
+        // 回転などで画面の大きさが変わったら、枠とカーソルの位置は使えない
+        lastW = dm.widthPixels;
+        lastH = dm.heightPixels;
+        cx = -1;
+        cy = -1;
+        hasFocus = false;
+        cancelAfterScroll();
+        hideNow();
+        if (view != null) {
+            view.setRect(null);
+        }
+    }
+
+    private void hideNow() {
+        h.removeCallbacks(hideRun);
+        hideRun.run();
+    }
+
+    private void cancelAfterScroll() {
+        h.removeCallbacks(afterScroll);
+        pendingDir = 0;
     }
 
     @Override
@@ -140,8 +176,13 @@ public class CursorService extends AccessibilityService {
         if (!s.equals(fgPkg)) {
             fgPkg = s;
         }
+        if (s.equals(getPackageName())) {
+            // このアプリの画面では操作しないので、カーソルを残さない
+            hideNow();
+        }
         // 画面が切り替わったら、選んでいた場所は無効
         hasFocus = false;
+        cancelAfterScroll();
         if (view != null) {
             view.setRect(null);
         }
@@ -215,6 +256,7 @@ public class CursorService extends AccessibilityService {
     private void nextMode() {
         mode = (mode + 1) % 3;
         hasFocus = false;
+        cancelAfterScroll();
         if (view != null) {
             view.setRect(null);
             view.setMode(mode);
@@ -241,6 +283,7 @@ public class CursorService extends AccessibilityService {
                 return;
             }
             // 選んでいる場所を押す
+            cancelAfterScroll();
             List<Cand> cs = collect();
             Cand best = null;
             long bestOv = -1;
@@ -265,6 +308,11 @@ public class CursorService extends AccessibilityService {
             if (view != null) {
                 view.setRect(null);
             }
+            return;
+        }
+        if (hidden) {
+            // カーソルが見えていないときも同じ。押さずに、まずカーソルを出し直す
+            show();
             return;
         }
         show();
@@ -397,8 +445,8 @@ public class CursorService extends AccessibilityService {
         List<Cand> cs = collect();
         if (cs.isEmpty()) {
             if (view != null) {
-                view.setMsg(L.t("押せる場所が見つかりません。決定を長押しでカーソルに切り替え",
-                        "Nothing to select. Long-press OK to switch to cursor"));
+                view.setMsg(L.t("押せる場所が見つかりません。\n決定を長押しでカーソルに切り替え",
+                        "Nothing to select.\nLong-press OK to switch to cursor"));
             }
             show();
             return;
@@ -429,6 +477,8 @@ public class CursorService extends AccessibilityService {
         List<Cand> cs = collect();
         Cand c = pick(cs, dir, focusRect);
         if (c != null) {
+            // 直前のスクロール待ちが残っていると、このあと選択が勝手に動くので取り消す
+            cancelAfterScroll();
             setFocus(c.r);
             return;
         }
@@ -556,7 +606,8 @@ public class CursorService extends AccessibilityService {
 
     private void tap(float x, float y) {
         Path p = new Path();
-        p.moveTo(x, y);
+        // 画面の外（負の座標）を渡すと例外になり、サービスが落ちる
+        p.moveTo(Math.max(1, x), Math.max(1, y));
         GestureDescription.StrokeDescription s = new GestureDescription.StrokeDescription(p, 0, 60);
         dispatchGesture(new GestureDescription.Builder().addStroke(s).build(), null, null);
     }
@@ -636,11 +687,18 @@ public class CursorService extends AccessibilityService {
         @Override
         protected void onDraw(Canvas c) {
             if (msg != null) {
-                float tw = text.measureText(msg);
-                float px = 14 * d;
+                String[] lines = msg.split("\n");
+                float tw = 0;
+                for (String line : lines) {
+                    tw = Math.max(tw, text.measureText(line));
+                }
+                float px = 14 * d, lh = 22 * d;
                 float left = (getWidth() - tw) / 2f;
-                c.drawRoundRect(new RectF(left - px, 24 * d, left + tw + px, 24 * d + 40 * d), 10 * d, 10 * d, tbg);
-                c.drawText(msg, left, 24 * d + 27 * d, text);
+                c.drawRoundRect(new RectF(left - px, 24 * d, left + tw + px, 24 * d + 18 * d + lines.length * lh), 10 * d, 10 * d, tbg);
+                for (int i = 0; i < lines.length; i++) {
+                    float lx = (getWidth() - text.measureText(lines[i])) / 2f;
+                    c.drawText(lines[i], lx, 24 * d + 27 * d + i * lh, text);
+                }
             }
             if (!show) {
                 return;

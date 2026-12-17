@@ -71,6 +71,9 @@ public class SetupActivity extends Activity {
     // ---------------------------------------------------------------- 画面
 
     private void build() {
+        // 設定画面などから戻ったときに、いちばん上の手順まで引き戻されないよう、選んでいた行を覚えておく
+        View old = list.findFocus();
+        CharSequence keep = old instanceof TextView ? ((TextView) old).getText() : null;
         list.removeAllViews();
 
         TextView title = new TextView(this);
@@ -214,12 +217,12 @@ public class SetupActivity extends Activity {
                         + "・アプリの中では、上下左右でボタンからボタンへ選択（水色の枠）が移り、決定で押します。端まで行くと自動でスクロール。\n"
                         + "・決定を長押しすると「フォーカス → カーソル → スクロール」と切り替わります。フォーカスで選べない画面は、カーソルを使ってください。\n"
                         + "・戻る・ホームは、リモコンのボタンがそのまま使えます。\n"
-                        + "・「カーソル操作」をオフにすると、リモコンはふつうの動きに戻ります（ホームの「リモコンカーソル」の行）。",
+                        + "・ホームの「リモコンと設定」にある「リモコン操作」をオフにすると、リモコンはふつうの動きに戻ります。",
                 "- Pick a video app on the home screen and press OK.\n"
                         + "- Inside apps, the arrows move the selection (blue frame) between buttons, and OK presses it. At the edge it scrolls by itself.\n"
                         + "- Long-press OK to switch Focus -> Cursor -> Scroll. Use Cursor where Focus cannot select.\n"
                         + "- Back and Home work as usual.\n"
-                        + "- Turn off \"Cursor\" on the home screen to return the remote to normal."),
+                        + "- Turn off \"Remote control\" on the home screen to return the remote to normal."),
                 13, Color.rgb(200, 210, 225)));
 
         TextView done = Ui.row(this, L.t("ホームに戻る", "Back to home"));
@@ -231,7 +234,18 @@ public class SetupActivity extends Activity {
         });
         list.addView(done);
 
-        if (first != null) first.requestFocus();
+        View target = first;
+        if (keep != null) {
+            for (int i = 0; i < list.getChildCount(); i++) {
+                View v = list.getChildAt(i);
+                if (v.isFocusable() && v instanceof TextView
+                        && keep.toString().contentEquals(((TextView) v).getText())) {
+                    target = v;
+                    break;
+                }
+            }
+        }
+        if (target != null) target.requestFocus();
     }
 
     private void diagram(int kind) {

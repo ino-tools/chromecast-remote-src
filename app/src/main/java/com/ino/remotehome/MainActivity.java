@@ -113,6 +113,9 @@ public class MainActivity extends Activity {
     // ---------------------------------------------------------------- 組み立て
 
     private void build() {
+        // 作り直しても、選んでいたカードに戻れるように覚えておく
+        View old = content.findFocus();
+        String keep = old != null && old.getTag() instanceof String ? (String) old.getTag() : null;
         content.removeAllViews();
         firstFocus = null;
 
@@ -142,7 +145,7 @@ public class MainActivity extends Activity {
         }
         if (!favs.isEmpty()) {
             addRowTitle(L.t("お気に入り", "Favorites"));
-            addRow(favs, true);
+            addRow("fav", favs, true);
         }
 
         // 動画アプリ
@@ -162,21 +165,25 @@ public class MainActivity extends Activity {
             t.setPadding(0, 0, 0, dp(12));
             content.addView(t);
         } else {
-            addRow(videos, true);
+            addRow("video", videos, true);
         }
 
         // 道具・設定
         addRowTitle(L.t("リモコンと設定", "Remote & settings"));
-        addRow(tools(en), true);
+        addRow("tools", tools(en), true);
 
         // すべてのアプリ
         addRowTitle(L.t("すべてのアプリ", "All apps"));
-        addRow(all, false);
+        addRow("all", all, false);
 
-        if (firstFocus != null) {
-            firstFocus.requestFocus();
-        } else {
-            showHero(null);
+        // カード以外（バナー）が選ばれたときや、タッチ操作のときに、大きな表示が空にならないように
+        showHero(null);
+        View target = keep == null ? null : content.findViewWithTag(keep);
+        if (target == null) {
+            target = firstFocus;
+        }
+        if (target != null) {
+            target.requestFocus();
         }
     }
 
@@ -399,7 +406,7 @@ public class MainActivity extends Activity {
         content.addView(t);
     }
 
-    private void addRow(List<Item> items, boolean big) {
+    private void addRow(String key, List<Item> items, boolean big) {
         HorizontalScrollView hs = new HorizontalScrollView(this);
         hs.setHorizontalScrollBarEnabled(false);
         hs.setClipToPadding(false);
@@ -410,6 +417,7 @@ public class MainActivity extends Activity {
         row.setClipChildren(false);
         for (Item it : items) {
             View card = makeCard(it, big);
+            card.setTag(key + "|" + (it.pkg.length() > 0 ? it.pkg : "tool:" + it.res));
             row.addView(card);
             if (firstFocus == null) {
                 firstFocus = card;

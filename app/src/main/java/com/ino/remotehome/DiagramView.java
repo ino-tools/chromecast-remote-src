@@ -262,7 +262,7 @@ public class DiagramView extends View {
             text(c, "ランプが点滅したら、\nペアリング待ちです。", tx, ty + 86 * d, 13, SUB, false, Paint.Align.LEFT);
             badge(c, (pos[0] + pos[2]) / 2f, pos[3] + 26 * d, "同時 3秒");
         }
-        text(c, "つなぐ側（P3・スマホ）の\nBluetooth 設定の一覧に出てきます。", tx, ty + 130 * d, 12, SUB, false, Paint.Align.LEFT);
+        text(c, "つなぐ側（P3・スマホ）の\nBluetooth 設定の一覧に\n出てきます。", tx, ty + 130 * d, 12, SUB, false, Paint.Align.LEFT);
     }
 
     private void badge(Canvas c, float x, float y, String s) {

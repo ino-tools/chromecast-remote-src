@@ -62,7 +62,7 @@ final class Prefs {
         if (f.equals("left")) return L.t("左", "Left");
         if (f.equals("right")) return L.t("右", "Right");
         if (f.equals("ok")) return L.t("決定（タップ）", "OK (tap)");
-        return L.t("モード切替（カーソル⇔スクロール）", "Switch mode (cursor/scroll)");
+        return L.t("モード切替（フォーカス・カーソル・スクロール）", "Switch mode (focus/cursor/scroll)");
     }
 
     /** 初期の割り当て。ファイヤースティックやゲームパッド型の一般的なリモコンも入れてある。 */

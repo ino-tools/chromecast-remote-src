@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -25,6 +26,9 @@ public class KeyMapActivity extends Activity {
     private TextView hint;
     /** いま割り当て待ちの働き。なければ null。 */
     private String waiting = null;
+    /** 行を押したキーと、割り当て待ちになった時刻（決定の連打をそのまま登録しないため）。 */
+    private int lastKey = KeyEvent.KEYCODE_UNKNOWN;
+    private long waitingSince = 0;
     private final List<TextView> rows = new ArrayList<TextView>();
 
     @Override
@@ -69,6 +73,7 @@ public class KeyMapActivity extends Activity {
                         waiting = null;
                     } else {
                         waiting = f;
+                        waitingSince = SystemClock.uptimeMillis();
                     }
                     refreshHint();
                 }
@@ -118,6 +123,9 @@ public class KeyMapActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (waiting == null) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                lastKey = e.getKeyCode();
+            }
             return super.dispatchKeyEvent(e);
         }
         if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
@@ -130,6 +138,9 @@ public class KeyMapActivity extends Activity {
         if (e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) {
             int k = e.getKeyCode();
             if (k == KeyEvent.KEYCODE_HOME || k == KeyEvent.KEYCODE_UNKNOWN) {
+                return true;
+            }
+            if (k == lastKey && SystemClock.uptimeMillis() - waitingSince < 800) {
                 return true;
             }
             Prefs.assign(this, waiting, k);

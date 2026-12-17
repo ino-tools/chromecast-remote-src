@@ -88,7 +88,7 @@ public class UpdateActivity extends Activity {
         if (busy) return;
         busy = true;
         status.setText(L.t("新しい版を確認しています…", "Checking for updates…"));
-        action.setVisibility(View.GONE);
+        showWait();
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -155,6 +155,16 @@ public class UpdateActivity extends Activity {
         });
     }
 
+    /** 待っている間も行は残す。消すと選択が下の「ダウンロードページ」に移り、決定の連打で開いてしまう。 */
+    private void showWait() {
+        action.setVisibility(View.VISIBLE);
+        setAction(L.t("お待ちください…", "Please wait…"), new Runnable() {
+            @Override
+            public void run() {
+            }
+        });
+    }
+
     private void setAction(String label, final Runnable r) {
         action.setText(label);
         action.setOnClickListener(new View.OnClickListener() {
@@ -169,7 +179,7 @@ public class UpdateActivity extends Activity {
     private void startDownload() {
         if (busy || latest == null) return;
         busy = true;
-        action.setVisibility(View.GONE);
+        showWait();
         status.setText(L.t("ダウンロードしています… 0%", "Downloading… 0%"));
         final Net.Latest l = latest;
         new Thread(new Runnable() {
@@ -200,9 +210,10 @@ public class UpdateActivity extends Activity {
                                     "Choose \"Update\" on the install prompt."));
                             action.setVisibility(View.GONE);
                         } else {
+                            // refresh() が案内文を書き換えるので、失敗の案内はそのあとに出す
+                            refresh();
                             status.setText(L.t("更新に失敗しました。もう一度試すか、ダウンロードページから入れてください。",
                                     "Update failed. Try again or use the download page."));
-                            refresh();
                         }
                     }
                 });
